@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Roue de la Fortune</title>
+<style>
+/* ----------------------------------------------------------
+   RESET / BODY
+---------------------------------------------------------- */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: radial-gradient(circle at top, #222, #000);
+  color: #fff;
+}
+
+/* ----------------------------------------------------------
+   CONTAINER & WHEEL
+---------------------------------------------------------- */
+.wheel-wrapper {
+  width: 100%;
+  max-width: 720px;
+  padding: 0.5rem;
+  text-align: center;
+}
+
+#wheelOfFortune {
+  position: relative;
+  width: 100%;
+  padding-top: 100%; /* carré */
+}
+
+#wheel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  border-radius: 50%;
+  border: 10px solid #fff;
+  box-shadow: 0 0 25px rgba(0, 0, 0, 0.7);
+}
+
+/* ----------------------------------------------------------
+   BOUTON SPIN
+---------------------------------------------------------- */
+#spin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  user-select: none;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: #fff;
+  color: #333;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  box-shadow: 0 0 0 8px #fff,
+              0 0 20px 6px rgba(0, 0, 0, 0.7);
+  transition: transform 0.2s ease, box-shadow 0.2s ease,
+              background 0.2s ease, color 0.2s ease;
+  z-index: 10;
+}
+#spinLabel {
+  display: block;
+  line-height: 1.1;
+}
+
+/* flèche : à l’extérieur du cercle, collée au bord */
+#spin::after {
+  content: "";
+  position: absolute;
+  /* top placé juste au-dessus du cercle, collé */
+  top: calc(-8% - 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 18px solid transparent;
+  border-bottom-color: #fff;
+  border-top: none;
+}
+
+#spin:hover:not(:disabled):not(.is-spinning) {
+  transform: translate(-50%, -50%) scale(1.05);
+  box-shadow: 0 0 0 10px #fff,
+              0 0 28px 12px rgba(0, 0, 0, 0.9);
+}
+#spin.is-spinning,
+#spin:disabled {
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------
+   CONTROLS (Options / Son)
+---------------------------------------------------------- */
+.controls {
+  margin-top: 0.8rem;
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  flex-wrap: wrap;
+  opacity: 0.5;
+}
+
+.icon-btn {
+  border: none;
+  cursor: pointer;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  padding: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  transition: opacity 0.2s ease, background 0.2s ease, transform 0.1s ease;
+}
+.icon-btn img {
+  display: block;
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+}
+
+
+/* état "désactivé" pour options pendant la rotation */
+.icon-btn.disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* état muet pour le bouton son */
+#soundToggleBtn.muted {
+  opacity: 0.5;
+}
+
+/* ----------------------------------------------------------
+   MODAL (MENU MODIFIER)
+---------------------------------------------------------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+  z-index: 1000;
+}
+.modal.hidden {
+  display: none;
+}
+
+.modal-dialog {
+  width: 92vw;
+  max-width: 480px;
+  max-height: 85vh;
+  background: #121212;
+  color: #fff;
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+}
+
+/* header */
+.modal-header {
+  padding: 1rem 1.3rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #222;
+}
+.modal-header h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.modal-close {
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 1.7rem;
+  cursor: pointer;
+}
+
+/* options */
+.modal-options {
+  padding: 0.9rem 1.3rem;
+  border-bottom: 1px solid #222;
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  cursor: pointer;
+}
+.toggle input { display: none; }
+.toggle-slider {
+  width: 44px;
+  height: 24px;
+  background: #333;
+  border-radius: 999px;
+  position: relative;
+  transition: background 0.2s;
+}
+.toggle-slider::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  border-radius: 50%;
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  transition: transform 0.2s;
+}
+.toggle input:checked + .toggle-slider {
+  background: #2e7d32;
+}
+.toggle input:checked + .toggle-slider::after {
+  transform: translateX(20px);
+}
+.toggle-label {
+  font-size: 0.9rem;
+}
+
+/* body */
+.modal-body {
+  flex: 1;
+  padding: 1rem 1.3rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+/* section item */
+.section-item {
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 10px;
+  padding: 0.7rem 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.section-item input {
+  flex: 1;
+  padding: 0.55rem 0.75rem;
+  background: #111;
+  border: 1px solid #444;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 0.9rem;
+}
+.section-item button {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: none;
+  background: #3a0e0e;
+  color: #ff8a8a;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.section-item button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* footer */
+.modal-footer {
+  padding: 0.9rem 1.3rem 1rem;
+  border-top: 1px solid #222;
+  background: #111;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.modal-footer-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.btn-outline {
+  flex: 1;
+  min-width: 140px;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px dashed #777;
+  background: transparent;
+  color: #ddd;
+  cursor: pointer;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* bouton reset */
+.btn-reset {
+  border: none;
+  background: transparent;
+  color: #ffb74d;
+  cursor: pointer;
+  font-size: 0.85rem;
+  align-self: flex-start;
+  padding: 0.25rem 0;
+}
+
+.modal-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+.btn-primary,
+.btn-secondary {
+  padding: 0.5rem 0.95rem;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.btn-primary {
+  background: #fff;
+  color: #111;
+  font-weight: 600;
+}
+.btn-secondary {
+  background: #333;
+  color: #eee;
+}
+
+/* petit ajustement mobile */
+@media (max-width: 420px) {
+  .modal-dialog {
+    width: 94vw;
+    max-height: 88vh;
+  }
+  .modal-header h2 {
+    font-size: 1.05rem;
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="wheel-wrapper">
+  <div id="wheelOfFortune">
+    <canvas id="wheel"></canvas>
+    <button id="spin"><span id="spinLabel">Tourner</span></button>
+  </div>
+
+  <div class="controls">
+    <button id="editSectorsBtn" class="icon-btn" aria-label="Modifier les sections">
+      <img src="option.png" alt="Options">
+    </button>
+    <button id="soundToggleBtn" class="icon-btn" aria-label="Son">
+      <img id="soundIcon" src="volume-on.png" alt="Son activé">
+    </button>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="sectorsModal" class="modal hidden">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h2>Modifier les sections</h2>
+      <button id="closeModalBtn" class="modal-close">×</button>
+    </div>
+
+    <div class="modal-options">
+      <label class="toggle">
+        <input type="checkbox" id="removeWinnerCheckbox">
+        <span class="toggle-slider"></span>
+        <span class="toggle-label">Supprimer la section gagnante au prochain tour</span>
+      </label>
+    </div>
+
+    <div class="modal-body" id="sectorsFields"></div>
+
+    <div class="modal-footer">
+      <div class="modal-footer-tools">
+        <button id="addSectorBtn" class="btn-outline">+ Ajouter une section</button>
+        <button id="importCsvBtn" class="btn-outline">Importer un CSV</button>
+      </div>
+
+      <button id="resetSectorsBtn" class="btn-reset">Réinitialiser les sections par défaut</button>
+
+      <div class="modal-footer-actions">
+        <button id="cancelModalBtn" class="btn-secondary">Annuler</button>
+        <button id="saveModalBtn" class="btn-primary">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- input file caché pour l'import CSV -->
+  <input type="file" id="csvFileInput" accept=".csv" style="display:none">
+</div>
+
+<script>
+// ----------------------------------------------------
+//  DONNÉES & CONSTANTES
+// ----------------------------------------------------
+const ORIGINAL_SECTORS = [
+  { label: "1" },
+  { label: "2" },
+  { label: "3" },
+  { label: "4" },
+  { label: "5" },
+  { label: "6" }
+];
+
+// tableau réellement utilisé par la roue
+const sectors = ORIGINAL_SECTORS.map(s => ({ label: s.label }));
+
+const spinBtn   = document.querySelector("#spin");
+const spinLabel = document.querySelector("#spinLabel");
+const canvas    = document.querySelector("#wheel");
+const ctx       = canvas.getContext("2d");
+const container = document.querySelector("#wheelOfFortune");
+
+const editBtn        = document.querySelector("#editSectorsBtn");
+const soundToggleBtn = document.querySelector("#soundToggleBtn");
+const soundIcon      = document.querySelector("#soundIcon");
+
+const modal              = document.querySelector("#sectorsModal");
+const closeModalBtn      = document.querySelector("#closeModalBtn");
+const cancelModalBtn     = document.querySelector("#cancelModalBtn");
+const saveModalBtn       = document.querySelector("#saveModalBtn");
+const addSectorBtn       = document.querySelector("#addSectorBtn");
+const importCsvBtn       = document.querySelector("#importCsvBtn");
+const resetSectorsBtn    = document.querySelector("#resetSectorsBtn");
+const csvFileInput       = document.querySelector("#csvFileInput");
+const sectorsFields      = document.querySelector("#sectorsFields");
+const removeWinnerCheckbox = document.querySelector("#removeWinnerCheckbox");
+
+const PI  = Math.PI;
+const TAU = 2 * PI;
+
+// palette cyclique
+const cycleColors = ["#c2185b", "#f9a825", "#2e7d32", "#00838f", "#6a1b9a","#d959cc"];
+
+let dia = 0;
+let rad = 0;
+
+// option « supprimer la section gagnante au prochain tour »
+let removeWinnerOnNext = false;
+let pendingWinnerLabel = null;
+
+// Son
+const wheelSound = new Audio("wheel.ogg");
+wheelSound.preload = "auto";
+wheelSound.volume  = 0.5;
+let soundEnabled   = true;
+
+// ----------------------------------------------------
+//  TEXTE DU BOUTON CENTRAL (auto-size)
+// ----------------------------------------------------
+const measureSpan = document.createElement("span");
+measureSpan.style.position = "absolute";
+measureSpan.style.visibility = "hidden";
+measureSpan.style.whiteSpace = "nowrap";
+measureSpan.style.fontFamily = "system-ui,sans-serif";
+measureSpan.style.fontWeight = "700";
+measureSpan.style.textTransform = "uppercase";
+document.body.appendChild(measureSpan);
+
+function fitButtonText() {
+  const text = spinLabel.textContent || "";
+  if (!text) return;
+
+  const bw = spinBtn.clientWidth;
+  const bh = spinBtn.clientHeight;
+  if (!bw || !bh) return;
+
+  const maxW = bw * 0.8;
+  const maxH = bh * 0.6;
+
+  let lo = 6, hi = 200, best = 6;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    measureSpan.style.fontSize = mid + "px";
+    measureSpan.textContent = text;
+
+    if (measureSpan.offsetWidth <= maxW && measureSpan.offsetHeight <= maxH) {
+      best = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  spinLabel.style.fontSize = best + "px";
+}
+
+// ----------------------------------------------------
+//  COULEURS SANS VOISINS IDENTIQUES
+// ----------------------------------------------------
+function ensureColors() {
+  const n = sectors.length;
+  if (!n) return;
+  const m = cycleColors.length;
+
+  const colors = new Array(n);
+
+  // 1) assigner les couleurs en cycle simple
+  for (let i = 0; i < n; i++) {
+    colors[i] = cycleColors[i % m];
+  }
+
+  // 2) corriger si premier et dernier ont la même couleur
+  if (n > 1 && colors[0] === colors[n - 1]) {
+    for (const c of cycleColors) {
+      if (c !== colors[n - 2] && c !== colors[0]) {
+        colors[n - 1] = c;
+        break;
+      }
+    }
+  }
+
+  // 3) appliquer
+  for (let i = 0; i < n; i++) {
+    sectors[i].color = colors[i];
+  }
+}
+
+// ----------------------------------------------------
+//  PHYSIQUE
+// ----------------------------------------------------
+let ang    = 0;
+let angVel = 0;
+let spinning = false;
+let bouncing = false;
+
+const friction = 0.992;
+
+let bounceStart = 0;
+const bounceDuration   = 700;
+let bounceBase         = 0;
+const bounceOvershoot  = 0.18;
+const bounceFinalOffset = 0.05;
+
+function getIndex() {
+  const tot = sectors.length;
+  return Math.floor(tot - (ang / TAU) * tot) % tot;
+}
+
+// ----------------------------------------------------
+//  DESSIN DES SECTEURS
+// ----------------------------------------------------
+function drawSector(sector, i) {
+  const tot = sectors.length;
+  const arc = TAU / tot;
+  const start = arc * i + ang - PI / 2;
+  const end   = start + arc;
+
+  ctx.save();
+
+  ctx.beginPath();
+  ctx.fillStyle = sector.color;
+  ctx.moveTo(rad, rad);
+  ctx.arc(rad, rad, rad, start, end);
+  ctx.lineTo(rad, rad);
+  ctx.fill();
+
+  ctx.translate(rad, rad);
+  ctx.rotate(start + arc / 2);
+  ctx.fillStyle = "#fff";
+
+  const text = sector.label;
+  if (!text) {
+    ctx.restore();
+    return;
+  }
+
+  const innerForbid = rad * 0.28 + rad * 0.06; // bouton + marge
+  const outerX      = rad - rad * 0.06;        // proche du bord
+  const midRadius   = (innerForbid + outerX) / 2;
+
+  ctx.textAlign = "right";
+
+  const radialAllowed    = (rad - innerForbid) * 0.45;
+  const arcAllowedHeight = midRadius * (arc * 0.6);
+  const maxHeight        = Math.max(6, Math.min(radialAllowed, arcAllowedHeight));
+
+  let lo = 6, hi = 80, best = 6;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    ctx.font = `bold ${mid}px system-ui,sans-serif`;
+
+    const w = ctx.measureText(text).width;
+    const h = mid;
+    const innerX = outerX - w;
+
+    if (innerX >= innerForbid && h <= maxHeight) {
+      best = mid;
+      lo   = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+
+  ctx.font = `bold ${best}px system-ui,sans-serif`;
+  ctx.fillText(text, outerX, best * 0.35);
+
+  ctx.restore();
+}
+
+function drawWheel() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  sectors.forEach(drawSector);
+}
+
+function updateSpinButton() {
+  const s = sectors[getIndex()];
+  if (spinning || bouncing) {
+    spinLabel.textContent   = s.label;
+    spinBtn.style.background = s.color;
+    spinBtn.style.color      = "#fff";
+  } else {
+    spinLabel.textContent   = "Tourner";
+    spinBtn.style.background = "#fff";
+    spinBtn.style.color      = "#333";
+  }
+  fitButtonText();
+}
+
+// ----------------------------------------------------
+//  BOUNCE
+// ----------------------------------------------------
+function startBounce(now) {
+  bouncing    = true;
+  bounceStart = now || performance.now();
+  bounceBase  = ang;
+}
+
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+function easeOutQuad(t)  { return 1 - (1 - t) * (1 - t); }
+
+function updateBounce(now) {
+  const t = Math.min(1, (now - bounceStart) / bounceDuration);
+
+  if (t < 0.7) {
+    const u = t / 0.7;
+    ang = bounceBase + bounceOvershoot * easeOutCubic(u);
+  } else {
+    const u = (t - 0.7) / 0.3;
+    ang = (bounceBase + bounceOvershoot) +
+          (bounceFinalOffset - bounceOvershoot) * easeOutQuad(u);
+  }
+  ang %= TAU;
+
+  drawWheel();
+  updateSpinButton();
+
+  if (t >= 1) {
+    bouncing = false;
+    const winner = sectors[getIndex()];
+
+    spinBtn.disabled = false;
+    editBtn.classList.remove("disabled");
+    spinBtn.classList.remove("is-spinning");
+
+    spinLabel.textContent   = winner.label;
+    spinBtn.style.background = winner.color;
+    spinBtn.style.color      = "#fff";
+    fitButtonText();
+
+    if (removeWinnerOnNext && sectors.length > 2) {
+      pendingWinnerLabel = winner.label;
+    } else {
+      pendingWinnerLabel = null;
+    }
+  }
+}
+
+// ----------------------------------------------------
+//  ANIMATION
+// ----------------------------------------------------
+function frame(now) {
+  if (spinning) {
+    angVel *= friction;
+
+    if (angVel < 0.02) {
+      spinning = false;
+      startBounce(now);
+    } else {
+      ang = (ang + angVel) % TAU;
+      drawWheel();
+      updateSpinButton();
+    }
+  } else if (bouncing) {
+    updateBounce(now);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ----------------------------------------------------
+//  SON : BOUTON ON/OFF
+// ----------------------------------------------------
+function updateSoundButton() {
+  if (soundEnabled) {
+    soundToggleBtn.classList.remove("muted");
+    soundIcon.src = "volume-on.png";
+    soundIcon.alt = "Son activé";
+  } else {
+    soundToggleBtn.classList.add("muted");
+    soundIcon.src = "volume-off.png";
+    soundIcon.alt = "Son désactivé";
+  }
+}
+
+soundToggleBtn.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  updateSoundButton();
+});
+
+// ----------------------------------------------------
+//  SPIN
+// ----------------------------------------------------
+spinBtn.addEventListener("click", () => {
+  if (spinning || bouncing) return;
+
+  // suppression éventuelle de la section gagnante (avant le nouveau tour)
+  if (pendingWinnerLabel && sectors.length > 2) {
+    const idx = sectors.findIndex(s => s.label === pendingWinnerLabel);
+    if (idx !== -1 && sectors.length > 2) {
+      sectors.splice(idx, 1);
+      ensureColors();   // reclacule les couleurs en évitant voisins identiques
+      drawWheel();
+      updateSpinButton();
+    }
+    pendingWinnerLabel = null;
+  }
+
+  // son
+  if (soundEnabled) {
+    try {
+      wheelSound.currentTime = 0;
+      wheelSound.play();
+    } catch (e) {
+      console.warn("Impossible de jouer wheel.ogg", e);
+    }
+  }
+
+  spinBtn.classList.add("is-spinning");
+  spinBtn.disabled = true;
+  editBtn.classList.add("disabled");  // baisse seulement l'opacité
+
+  angVel   = Math.random() * (0.65 - 0.45) + 0.45;
+  spinning = true;
+});
+
+// ----------------------------------------------------
+//  MODAL "Modifier les sections"
+// ----------------------------------------------------
+function openModal() {
+  populateModal();
+  modal.classList.remove("hidden");
+}
+function closeModal() {
+  modal.classList.add("hidden");
+}
+
+editBtn.addEventListener("click", openModal);
+closeModalBtn.addEventListener("click", closeModal);
+cancelModalBtn.addEventListener("click", closeModal);
+
+modal.addEventListener("click", (e) => {
+  if (e.target === modal) closeModal();
+});
+
+removeWinnerCheckbox.addEventListener("change", (e) => {
+  removeWinnerOnNext = e.target.checked;
+  if (!removeWinnerOnNext) {
+    pendingWinnerLabel = null;
+  }
+});
+
+function updateDeleteButtonsState() {
+  const rows  = sectorsFields.querySelectorAll(".section-item");
+  const total = rows.length;
+  rows.forEach(row => {
+    const btn = row.querySelector("button");
+    if (btn) btn.disabled = (total <= 2);
+  });
+}
+
+function addRow(label) {
+  const row = document.createElement("div");
+  row.className = "section-item";
+
+  const input = document.createElement("input");
+  input.value = label;
+
+  const del = document.createElement("button");
+  del.textContent = "✕";
+  del.addEventListener("click", () => {
+    if (sectorsFields.children.length > 2) {
+      row.remove();
+      updateDeleteButtonsState();
+    }
+  });
+
+  row.appendChild(input);
+  row.appendChild(del);
+  sectorsFields.appendChild(row);
+}
+
+function populateModal() {
+  sectorsFields.innerHTML = "";
+  removeWinnerCheckbox.checked = removeWinnerOnNext;
+
+  sectors.forEach((sector) => {
+    addRow(sector.label);
+  });
+
+  updateDeleteButtonsState();
+}
+
+// ajout de section
+addSectorBtn.addEventListener("click", () => {
+  addRow("Nouvelle");
+  updateDeleteButtonsState();
+});
+
+// reset vers les sections d'origine (dans la MODAL)
+resetSectorsBtn.addEventListener("click", () => {
+  sectorsFields.innerHTML = "";
+  ORIGINAL_SECTORS.forEach((s) => addRow(s.label));
+  updateDeleteButtonsState();
+});
+
+// import CSV
+importCsvBtn.addEventListener("click", () => {
+  csvFileInput.value = "";
+  csvFileInput.click();
+});
+
+csvFileInput.addEventListener("change", (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    const text   = evt.target.result;
+    const labels = parseCsvToLabels(text);
+    if (labels.length < 2) {
+      alert("Le fichier CSV doit contenir au moins 2 valeurs non vides.");
+      return;
+    }
+    sectorsFields.innerHTML = "";
+    labels.forEach(label => addRow(label));
+    updateDeleteButtonsState();
+  };
+  reader.readAsText(file, "utf-8");
+});
+
+function parseCsvToLabels(text) {
+  const lines  = text.split(/\r?\n/);
+  const labels = [];
+
+  for (let line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const firstCell = trimmed.split(/[;,]/)[0].trim();
+    if (firstCell) labels.push(firstCell);
+  }
+  return labels;
+}
+
+// sauvegarde de la modal vers la roue
+saveModalBtn.addEventListener("click", () => {
+  const inputs = sectorsFields.querySelectorAll("input");
+  if (inputs.length < 2) return;
+
+  const newList = [];
+  inputs.forEach((inp, i) => {
+    newList.push({
+      label: inp.value.trim() || `Section ${i + 1}`
+    });
+  });
+
+  sectors.length = 0;
+  newList.forEach(s => sectors.push(s));
+
+  removeWinnerOnNext = removeWinnerCheckbox.checked;
+  pendingWinnerLabel = null;
+
+  ensureColors();       // couleurs recalculées sans voisins identiques
+  drawWheel();
+  updateSpinButton();
+  closeModal();
+});
+
+// ----------------------------------------------------
+//  RESIZE / INIT
+// ----------------------------------------------------
+function resizeCanvas() {
+  const size = container.clientWidth;
+  const dpr  = window.devicePixelRatio || 1;
+
+  canvas.width  = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width  = size + "px";
+  canvas.style.height = size + "px";
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  dia = size;
+  rad = dia / 2;
+}
+
+function resize() {
+  resizeCanvas();
+  ensureColors();
+  drawWheel();
+  updateSpinButton();
+}
+
+resize();
+updateSoundButton();
+requestAnimationFrame(frame);
+
+new ResizeObserver(resize).observe(container);
+
+</script>
+</body>
+</html>
